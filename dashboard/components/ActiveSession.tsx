@@ -4,11 +4,15 @@ import { useActiveSession } from "@/app/hooks/useActiveSession";
 import { useTimer } from "@/app/hooks/useTimer";
 import { focusApi } from "@/lib/api";
 import { useRouter } from "next/navigation";
+import { useWebSocket } from "@/app/hooks/useWebSocket";
 import { Timer, StopCircle, AlertTriangle, Shield, Eye, ShieldCheck } from "lucide-react";
+
+const USER_ID = "7007b337-6f7b-4d6a-86f9-dc4da4ed48c4";
 
 export function ActiveSession() {
   const { data: status, loading, refetch } = useActiveSession();
   const router = useRouter();
+  const { lastMessage } = useWebSocket(USER_ID);
 
   if (loading) {
     return (
@@ -22,10 +26,19 @@ export function ActiveSession() {
   if (!status?.active || !status.session) return null;
 
   const session = status.session;
+
+  // Calculate startedAt from elapsedMinutes for the timer
+  const startedAt = new Date(Date.now() - session.elapsedMinutes * 60000).toISOString();
+
   const { remainingFormatted, elapsedFormatted, isExpired } = useTimer(
     session.plannedMinutes,
-    new Date(Date.now() - session.elapsedMinutes * 60000).toISOString()
+    startedAt
   );
+
+  // Handle WebSocket real-time updates for violation count
+  const violationCount = lastMessage?.type === "session_update" && lastMessage.session
+    ? lastMessage.session.violationCount ?? session.violationCount
+    : session.violationCount;
 
   const handleEnd = async (endStatus: "completed" | "abandoned") => {
     try {
@@ -35,6 +48,11 @@ export function ActiveSession() {
       console.error("Failed to end session:", err);
     }
   };
+
+  // Refetch when intervention occurs
+  if (lastMessage?.type === "focus_intervention") {
+    refetch();
+  }
 
   const getEnforcementIcon = () => {
     switch (session.enforcement) {
@@ -61,13 +79,13 @@ export function ActiveSession() {
           <div className="flex items-center gap-2 text-sm text-zinc-400 mb-1">
             {getEnforcementIcon()}
             <span>{getEnforcementLabel()}</span>
-            {session.violationCount > 0 && (
+            {violationCount > 0 && (
               <span className="text-red-400 ml-2">
-                • {session.violationCount} violation{session.violationCount > 1 ? "s" : ""}
+                • {violationCount} violation{violationCount > 1 ? "s" : ""}
               </span>
             )}
           </div>
-          <h2 className="text-2xl font-bold text-white">{session.goal || "Deep Work Session"}</h2>
+          <h2 className="text-2xl font-bold text-white">Deep Work Session</h2>
         </div>
         <div className="text-right">
           <div className={`text-4xl font-mono font-bold ${isExpired ? "text-red-400" : "text-white"}`}>

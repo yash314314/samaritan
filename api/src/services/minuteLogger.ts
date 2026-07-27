@@ -5,6 +5,7 @@ import {
   isIdleActivity
 } from "./metricEngine";
 import { evaluateProtocol } from "./deepWorkService";
+import { notifySessionUpdate } from "../websocket";
 
 const MINUTE_MS = 60 * 1000;
 
@@ -28,14 +29,16 @@ export async function logMinuteForSession(sessionId: string) {
   const lastMinute = session.minuteLogs[0];
   const nextMinuteIndex = lastMinute ? lastMinute.minuteIndex + 1 : 0;
 
-  // 3. Find the most recent activity for this user in the last minute
+  // 3. Find the most recent activity for this user that overlaps with the last minute
   const minuteAgo = new Date(now.getTime() - MINUTE_MS);
-  
+
   const recentActivity = await prisma.activity.findFirst({
     where: {
       session: { userId: session.userId },
-      startTime: { gte: minuteAgo },
-      endTime: { lte: now }
+      OR: [
+        { startTime: { gte: minuteAgo, lte: now } },
+        { startTime: { lte: now }, endTime: { gte: minuteAgo } }
+      ]
     },
     orderBy: { endTime: "desc" }
   });
@@ -125,14 +128,17 @@ export async function logMinuteForSession(sessionId: string) {
   // 6. Update session running aggregates (optional, for quick access)
   const totalMinutes = nextMinuteIndex + 1;
   const productiveMinutes = session.productiveMs / MINUTE_MS + (distractionFlag || idleFlag ? 0 : 1);
-  
-  await prisma.deepWorkSession.update({
+
+  const updatedSession = await prisma.deepWorkSession.update({
     where: { id: sessionId },
     data: {
       focusScore: (session.focusScore * session.minuteLogs.length + focusScore) / totalMinutes,
       productivityScore: (session.productivityScore * session.minuteLogs.length + productivityScore) / totalMinutes
     }
   });
+
+  // Notify dashboard of session update
+  notifySessionUpdate(session.userId, updatedSession);
 
   console.log(`[MinuteLogger] Session ${sessionId} | Minute ${nextMinuteIndex} | Focus: ${focusScore.toFixed(1)} | Prod: ${productivityScore.toFixed(1)} | Idle: ${idleFlag} | Distraction: ${distractionFlag}`);
 }
@@ -153,7 +159,7 @@ export async function logAllActiveSessions() {
 
 export function startMinuteLogger() {
   console.log("[MinuteLogger] Started — ticking every 60 seconds");
-  
+
   // Run immediately on start
   logAllActiveSessions();
 

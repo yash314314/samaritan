@@ -6,6 +6,7 @@ import {
   fetchActiveDeepWorkSession,
   startDeepWorkSession
 } from "@/lib/api";
+import { useWebSocket } from "@/app/hooks/useWebSocket";
 
 const DURATIONS = [25, 50, 60, 90];
 
@@ -48,6 +49,7 @@ export default function StrictFocusPanel({
   const [active, setActive] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const { lastMessage } = useWebSocket(userId);
 
   const [now, setNow] = useState(Date.now());
 
@@ -98,6 +100,18 @@ export default function StrictFocusPanel({
       clearInterval(tick);
     };
   }, [userId, isControlled]);
+
+  // Handle WebSocket real-time updates
+  useEffect(() => {
+    if (!lastMessage || isControlled) return;
+
+    if (lastMessage.type === "session_update" && lastMessage.session) {
+      // Update active session state if this is for our session
+      if (active?.id === lastMessage.session.id) {
+        setActive((prev: any) => ({ ...prev, ...lastMessage.session }));
+      }
+    }
+  }, [lastMessage, active, isControlled]);
 
   const elapsedMs = useMemo(() => {
     if (!displayedActive?.startedAt) return 0;
@@ -276,11 +290,10 @@ export default function StrictFocusPanel({
                 key={duration}
                 type="button"
                 onClick={() => setPlannedMinutes(duration)}
-                className={`px-3 py-1.5 rounded-md text-xs border ${
-                  plannedMinutes === duration
-                    ? "bg-purple-500/20 border-purple-500/40 text-purple-300"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300"
-                }`}
+                className={`px-3 py-1.5 rounded-md text-xs border ${plannedMinutes === duration
+                  ? "bg-purple-500/20 border-purple-500/40 text-purple-300"
+                  : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300"
+                  }`}
               >
                 {duration}m
               </button>
@@ -293,11 +306,10 @@ export default function StrictFocusPanel({
                 key={option.value}
                 type="button"
                 onClick={() => setEnforcement(option.value)}
-                className={`px-3 py-2 rounded-md text-xs border ${
-                  enforcement === option.value
-                    ? "bg-zinc-700 border-zinc-600 text-white"
-                    : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300"
-                }`}
+                className={`px-3 py-2 rounded-md text-xs border ${enforcement === option.value
+                  ? "bg-zinc-700 border-zinc-600 text-white"
+                  : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300"
+                  }`}
               >
                 {option.label}
               </button>

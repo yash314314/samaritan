@@ -12,56 +12,7 @@ export const api = axios.create({
 const USER_ID = "7007b337-6f7b-4d6a-86f9-dc4da4ed48c4";
 export const getUserId = () => USER_ID;
 
-// Deep Work APIs
-export const focusApi = {
-  start: (data: {
-    goal?: string;
-    plannedMinutes: number;
-    enforcement: "observe" | "warn" | "block" | "require_reason";
-    allowedApps?: string[];
-    allowedDomains?: string[];
-    blockedApps?: string[];
-    blockedDomains?: string[];
-  }) => api.post("/focus/start", { userId: USER_ID, ...data }),
-
-  end: (id: string, status: "completed" | "abandoned") =>
-    api.post(`/focus/${id}/end`, { userId: USER_ID, status }),
-
-  getActive: () => api.get(`/focus/active?userId=${USER_ID}`),
-  getActiveStatus: () => api.get(`/focus/active/status?userId=${USER_ID}`),
-  getHistory: () => api.get(`/focus/history?userId=${USER_ID}`),
-  getResult: (id: string) => api.get(`/focus/${id}/result?userId=${USER_ID}`),
-  
-  resolveIntervention: (id: string, reason: string, action?: string) =>
-    api.post(`/focus/interventions/${id}/resolve`, { reason, action }),
-};
-
-// Analytics APIs
-export const analyticsApi = {
-  getDashboard: () => api.get(`/analytics/dashboard?userId=${USER_ID}`),
-  getDaily: (date: string) => api.get(`/analytics/daily?userId=${USER_ID}&date=${date}`),
-  getTrend: () => api.get(`/analytics/trend?userId=${USER_ID}`),
-  getIntentHeatmap: () => api.get(`/analytics/intent-heatmap?userId=${USER_ID}`),
-  getBurnoutRisk: () => api.get(`/analytics/burnout-risk?userId=${USER_ID}`),
-};
-async function request(endpoint: string, init: RequestInit = {}) {
-  const res = await fetch(`${BASE}${endpoint}`, {
-    cache: "no-store",
-    ...init,
-    headers: {
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...(init.headers || {})
-    }
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`API Error: ${res.status} ${text}`);
-  }
-
-  return res.json();
-}
-
+// Legacy wrapper functions for backward compatibility
 export function fetchActiveDeepWorkSession(userId: string) {
   return request(`/focus/active?userId=${userId}&t=${Date.now()}`);
 }
@@ -76,7 +27,6 @@ export function startDeepWorkSession(payload: any) {
     body: JSON.stringify(payload)
   });
 }
-
 
 export function endDeepWorkSession(
   id: string,
@@ -99,6 +49,39 @@ export function resolveFocusIntervention(
     body: JSON.stringify({ reason, action })
   });
 }
+
+// Deep Work APIs
+export const focusApi = {
+  start: (data: {
+    goal?: string;
+    plannedMinutes: number;
+    enforcement: "observe" | "warn" | "block" | "require_reason";
+    allowedApps?: string[];
+    allowedDomains?: string[];
+    blockedApps?: string[];
+    blockedDomains?: string[];
+  }) => api.post("/focus/start", { userId: USER_ID, ...data }),
+
+  end: (id: string, status: "completed" | "abandoned") =>
+    api.post(`/focus/${id}/end`, { userId: USER_ID, status }),
+
+  getActive: () => api.get(`/focus/active?userId=${USER_ID}`),
+  getActiveStatus: () => api.get(`/focus/active/status?userId=${USER_ID}`),
+  getHistory: () => api.get(`/focus/history?userId=${USER_ID}`),
+  getResult: (id: string) => api.get(`/focus/${id}/result?userId=${USER_ID}`),
+
+  resolveIntervention: (id: string, reason: string, action?: string) =>
+    api.post(`/focus/interventions/${id}/resolve`, { reason, action }),
+};
+
+// Analytics APIs
+export const analyticsApi = {
+  getDashboard: () => api.get(`/analytics/dashboard?userId=${USER_ID}`),
+  getDaily: (date: string) => api.get(`/analytics/daily?userId=${USER_ID}&date=${date}`),
+  getTrend: () => api.get(`/analytics/trend?userId=${USER_ID}`),
+  getIntentHeatmap: () => api.get(`/analytics/intent-heatmap?userId=${USER_ID}`),
+  getBurnoutRisk: () => api.get(`/analytics/burnout-risk?userId=${USER_ID}`),
+};
 
 /* ---------------- DASHBOARD ---------------- */
 
@@ -195,4 +178,22 @@ export function fetchBurnoutRisk(userId: string) {
 
 export function fetchIntentHeatmap(userId: string) {
   return request(`/analytics/intent-heatmap?userId=${userId}`);
+}
+
+async function request(endpoint: string, init: RequestInit = {}) {
+  const res = await fetch(`${BASE}${endpoint}`, {
+    cache: "no-store",
+    ...init,
+    headers: {
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(init.headers || {})
+    }
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`API Error: ${res.status} ${text}`);
+  }
+
+  return res.json();
 }

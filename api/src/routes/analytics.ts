@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Session } from "@prisma/client";
 import { prisma } from "../prisma";
-import { getDailyAnalytics, getDeepWorkStreak,getWeeklyAnalytics , getHeatmap} from "../services/analyticsService";
+import { getDailyAnalytics, getDeepWorkStreak, getWeeklyAnalytics, getHeatmap } from "../services/analyticsService";
 
 import {
   getDailyComparison,
@@ -12,108 +12,108 @@ import {
   getDailyFocusTrend
 } from "../services/intelligenceService";
 const router = Router();
-router.get("/compare", async (req,res)=>{
-  const {userId} = req.query;
+router.get("/compare", async (req, res) => {
+  const { userId } = req.query;
   const data = await getDailyComparison(userId as string);
   res.json(data);
 });
 
-router.get("/growth", async (req,res)=>{
-  const {userId} = req.query;
+router.get("/growth", async (req, res) => {
+  const { userId } = req.query;
   const data = await getWeeklyGrowthTrend(userId as string);
   res.json(data);
 });
 
-router.get("/intents", async (req,res)=>{
-  const {userId} = req.query;
+router.get("/intents", async (req, res) => {
+  const { userId } = req.query;
   const data = await getIntentHeatmap(userId as string);
   res.json(data);
 });
 
-router.get("/burnout", async (req,res)=>{
-  const {userId} = req.query;
+router.get("/burnout", async (req, res) => {
+  const { userId } = req.query;
   const data = await getBurnoutRisk(userId as string);
   res.json(data);
 });
 
 
 router.get("/daily", async (req, res) => {
-    const { userId } = req.query;
-  
-    if (!userId || typeof userId !== "string") {
-      return res.status(400).json({ error: "Missing userId" });
-    }
-  
-    try {
-      const daily = await getDailyAnalytics(userId);
-      const streak = await getDeepWorkStreak(userId);
-  
-      res.json({
-        ...daily,
-        ...streak
-      });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Server error" });
-    }
-  });
-  router.get("/daily-focus-trend", async (req, res) => {
+  const { userId } = req.query;
 
-    try {
-  
-      const { userId, date, bucketMinutes } = req.query;
+  if (!userId || typeof userId !== "string") {
+    return res.status(400).json({ error: "Missing userId" });
+  }
 
-      if (!userId || typeof userId !== "string") {
-        return res.status(400).json({ error: "Missing userId" });
-      }
-  
-      const data = await getDailyFocusTrend(
-        userId,
-        typeof date === "string" ? date : undefined,
-        bucketMinutes ? Number(bucketMinutes) : 60
-      );
-  
-      res.json(data);
-  
-    } catch (err) {
-  
-      res.status(500).json({
-        error: "Daily focus trend failed"
-      });
-  
-    }
-  
-  });
-  router.get("/weekly", async (req, res) => {
-    const { userId } = req.query;
-  
+  try {
+    const daily = await getDailyAnalytics(userId);
+    const streak = await getDeepWorkStreak(userId);
+
+    res.json({
+      ...daily,
+      ...streak
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router.get("/daily-focus-trend", async (req, res) => {
+
+  try {
+
+    const { userId, date, bucketMinutes } = req.query;
+
     if (!userId || typeof userId !== "string") {
       return res.status(400).json({ error: "Missing userId" });
     }
-  
-    try {
-      const weekly = await getWeeklyAnalytics(userId);
-      res.json(weekly);
-    } catch (error) {
-      res.status(500).json({ error: "Server error" });
-    }
-  });
-  router.get("/heatmap", async (req, res) => {
-    const { userId } = req.query;
-  
-    if (!userId || typeof userId !== "string") {
-      return res.status(400).json({ error: "Missing userId" });
-    }
-  
-    try {
-      const heatmap = await getHeatmap(userId);
-      res.json(heatmap);
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ error: "Server error" });
-    }
-  });
-  
+
+    const data = await getDailyFocusTrend(
+      userId,
+      typeof date === "string" ? date : undefined,
+      bucketMinutes ? Number(bucketMinutes) : 60
+    );
+
+    res.json(data);
+
+  } catch (err) {
+
+    res.status(500).json({
+      error: "Daily focus trend failed"
+    });
+
+  }
+
+});
+router.get("/weekly", async (req, res) => {
+  const { userId } = req.query;
+
+  if (!userId || typeof userId !== "string") {
+    return res.status(400).json({ error: "Missing userId" });
+  }
+
+  try {
+    const weekly = await getWeeklyAnalytics(userId);
+    res.json(weekly);
+  } catch (error) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router.get("/heatmap", async (req, res) => {
+  const { userId } = req.query;
+
+  if (!userId || typeof userId !== "string") {
+    return res.status(400).json({ error: "Missing userId" });
+  }
+
+  try {
+    const heatmap = await getHeatmap(userId);
+    res.json(heatmap);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 export default router;
 import { getAssistantInsights } from "../services/intelligenceService";
 
@@ -150,8 +150,8 @@ router.get("/dashboard", async (req, res) => {
   }
 
 });
-import { getTimeline } from "../services/timelineservice";  
-router.get("/timeline", async (req,res)=>{
+import { getTimeline } from "../services/timelineservice";
+router.get("/timeline", async (req, res) => {
 
   const { userId, date } = req.query;
 
@@ -183,12 +183,12 @@ router.get("/focus-blocks", async (req, res) => {
 });
 import { getDailySummary } from "../services/intelligenceService";
 
-router.get("/daily-summary", async (req,res)=>{
+router.get("/daily-summary", async (req, res) => {
 
   const { userId, date } = req.query;
 
-  if(!userId || !date){
-    return res.status(400).json({error:"Missing parameters"});
+  if (!userId || !date) {
+    return res.status(400).json({ error: "Missing parameters" });
   }
 
   const summary = await getDailySummary(
@@ -274,7 +274,7 @@ router.get("/intelligence", async (req, res) => {
 
     // ---- Performance Probability ----
     const highPerformanceSessions = sessions.filter(
-      s => s.focusScore > 75 && s.burnoutScore < 40
+      (s: any) => s.focusScore > 75 && s.burnoutScore < 40
     ).length;
 
     const highPerformanceProbability =

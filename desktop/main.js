@@ -3,13 +3,15 @@ const path = require("path");
 const { startTracking } = require("./tracker");
 const { startSyncLoop } = require("./syncEngine");
 const { startSessionPoller } = require("./sessionPoller");
+const { initializeTracker } = require("./sessionEngine");
 
 app.whenReady().then(() => {
   console.log("Samaritan is watching you...");
   createWindow();
   startTracking();
   startSyncLoop();
-  startSessionPoller(); // ← ADD THIS
+  startSessionPoller();
+  initializeTracker();
 });
 const isDev = !app.isPackaged;
 
@@ -84,19 +86,13 @@ ipcMain.on('focus-blocked', (event, data) => {
 
 ipcMain.on('override-requested', async (event, data) => {
   console.log("[Samaritan] Override requested with reason:", data.reason);
-  
+
   // TODO: Send to backend to resolve intervention
   // await resolveInterventionAPI(data.reason);
-  
+
   closeBlockOverlay();
 });
 
-app.whenReady().then(() => {
-  console.log("Samaritan is watching you...");
-  createWindow();
-  startTracking();
-  startSessionPoller();
-});
 
 // Clean up overlay on quit
 app.on("before-quit", () => {

@@ -4,6 +4,7 @@ import {
   getBaseFocus,
   isIdleActivity
 } from "./metricEngine";
+import { notifySessionUpdate, notifyIntervention } from "../websocket";
 
 type StrictFocusInput = {
   userId: string;
@@ -75,7 +76,7 @@ export async function getDeepWorkSessionResult(sessionId: string, userId: string
   const plannedMinutes = session.plannedMinutes;
 
   // Build time-series data for curve lines
-  const timeSeries = session.minuteLogs.map((log) => ({
+  const timeSeries = session.minuteLogs.map((log: any) => ({
     minute: log.minuteIndex,
     timestamp: log.timestamp,
     focusScore: Number(log.focusScore.toFixed(2)),
@@ -94,22 +95,22 @@ export async function getDeepWorkSessionResult(sessionId: string, userId: string
 
   const avgFocus =
     totalMinutes > 0
-      ? timeSeries.reduce((sum, t) => sum + t.focusScore, 0) / totalMinutes
+      ? timeSeries.reduce((sum: number, t: any) => sum + t.focusScore, 0) / totalMinutes
       : 0;
 
   const avgProductivity =
     totalMinutes > 0
-      ? timeSeries.reduce((sum, t) => sum + t.productivityScore, 0) / totalMinutes
+      ? timeSeries.reduce((sum: number, t: any) => sum + t.productivityScore, 0) / totalMinutes
       : 0;
 
   const peakFocus =
     totalMinutes > 0
-      ? Math.max(...timeSeries.map((t) => t.focusScore))
+      ? Math.max(...timeSeries.map((t: any) => t.focusScore))
       : 0;
 
   const peakProductivity =
     totalMinutes > 0
-      ? Math.max(...timeSeries.map((t) => t.productivityScore))
+      ? Math.max(...timeSeries.map((t: any) => t.productivityScore))
       : 0;
 
   // Recovery rate: how fast user got back to focus after distraction
@@ -131,8 +132,8 @@ export async function getDeepWorkSessionResult(sessionId: string, userId: string
     recoveryCount > 0 ? recoveryTotalMinutes / recoveryCount : 0;
 
   // Session completion rate
-  const completionRate = plannedMinutes > 0 
-    ? Math.min(100, (actualMinutes / plannedMinutes) * 100) 
+  const completionRate = plannedMinutes > 0
+    ? Math.min(100, (actualMinutes / plannedMinutes) * 100)
     : 0;
 
   return {
@@ -163,7 +164,7 @@ export async function getDeepWorkSessionResult(sessionId: string, userId: string
       finalProductivityScore: Number(session.productivityScore.toFixed(2))
     },
     timeSeries,
-    interventions: session.interventions.map((i) => ({
+    interventions: session.interventions.map((i: any) => ({
       id: i.id,
       appName: i.appName,
       windowTitle: i.windowTitle,
@@ -288,7 +289,7 @@ export async function startDeepWorkSession(input: StrictFocusInput) {
     const elapsedMinutes = Math.floor(
       (Date.now() - existing.startedAt.getTime()) / (60 * 1000)
     );
-    
+
     if (elapsedMinutes > existing.plannedMinutes * 2) {
       await prisma.deepWorkSession.update({
         where: { id: existing.id },
@@ -363,13 +364,18 @@ export async function endDeepWorkSession(
     status === "completed" ? "Session completed" : "Session abandoned"
   );
 
-  return prisma.deepWorkSession.update({
+  const updatedSession = await prisma.deepWorkSession.update({
     where: { id },
     data: {
       status,
       endedAt: new Date()
     }
   });
+
+  // Notify via WebSocket
+  notifySessionUpdate(userId, updatedSession);
+
+  return updatedSession;
 }
 async function writeSessionEndLog(sessionId: string, reason: string) {
   const lastLog = await prisma.deepWorkMinuteLog.findFirst({
@@ -413,20 +419,20 @@ export async function getDeepWorkSessionHistory(userId: string) {
     }
   });
 
-  return sessions.map((session) => {
+  return sessions.map((session: any) => {
     // Build sparkline data: last 10 minutes (or all if < 10)
     const sparklineMinutes = session.minuteLogs.slice(-10);
-    
-    const focusSparkline = sparklineMinutes.map((m) => 
+
+    const focusSparkline = sparklineMinutes.map((m: any) =>
       Number(m.focusScore.toFixed(1))
     );
-    
-    const productivitySparkline = sparklineMinutes.map((m) => 
+
+    const productivitySparkline = sparklineMinutes.map((m: any) =>
       Number(m.productivityScore.toFixed(1))
     );
 
     // Distraction/idle flags for color coding
-    const statusSparkline = sparklineMinutes.map((m) => {
+    const statusSparkline = sparklineMinutes.map((m: any) => {
       if (m.distractionFlag) return "distraction";
       if (m.idleFlag) return "idle";
       return "focus";
@@ -451,7 +457,7 @@ export async function getDeepWorkSessionHistory(userId: string) {
       finalProductivityScore: Number(session.productivityScore.toFixed(2)),
       violationCount: session.violationCount,
       interruptionMs: session.interruptionMs,
-      
+
       // Sparkline preview for dashboard
       sparkline: {
         focus: focusSparkline,
@@ -459,9 +465,9 @@ export async function getDeepWorkSessionHistory(userId: string) {
         status: statusSparkline,
         minutesCount: sparklineMinutes.length
       },
-      
+
       // Top 5 interventions (existing)
-      interventions: session.interventions.map((i) => ({
+      interventions: session.interventions.map((i: any) => ({
         id: i.id,
         appName: i.appName,
         action: i.action,
@@ -531,17 +537,17 @@ export async function evaluateDeepWorkActivity(
   const nextFocusScore =
     nextTotal > 0
       ? (
-          session.focusScore * currentTotal +
-          focusContribution * duration
-        ) / nextTotal
+        session.focusScore * currentTotal +
+        focusContribution * duration
+      ) / nextTotal
       : 0;
 
   const nextProductivityScore =
     nextTotal > 0
       ? (
-          session.productivityScore * currentTotal +
-          productivityContribution * duration
-        ) / nextTotal
+        session.productivityScore * currentTotal +
+        productivityContribution * duration
+      ) / nextTotal
       : 0;
 
   await prisma.deepWorkSession.update({
@@ -573,6 +579,9 @@ export async function evaluateDeepWorkActivity(
       durationMs: duration
     }
   });
+
+  // Notify via WebSocket
+  notifyIntervention(userId, intervention, session.enforcement, result.reason);
 
   return {
     sessionId: session.id,

@@ -3,8 +3,9 @@ import activityRoutes from './routes/activity';
 import analyticsRoutes from './routes/analytics';
 import focusRoutes from './routes/focus';
 import cors from 'cors';
-import { startMinuteLogger } from "./services/minuteLogger";    
+import { startMinuteLogger } from "./services/minuteLogger";
 import { startSessionExpiryChecker } from './services/sessionExpiry';
+import { wss } from "./websocket";
 const app = express();
 
 app.use(express.json());
@@ -24,6 +25,7 @@ app.use('/focus', focusRoutes);
 
 app.listen(4000, () => {
   console.log("API running on http://localhost:4000");
-  startSessionExpiryChecker(); 
+  startSessionExpiryChecker();
   startMinuteLogger();
+  console.log("WebSocket server running on ws://localhost:4001");
 });
